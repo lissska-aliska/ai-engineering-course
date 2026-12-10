@@ -68,38 +68,10 @@ def make_llm() -> GigaChat:
 #     свой промпт оттуда подходит почти без правок);
 #   * в конце промпта — подстановка обращения: Обращение: "{question}" ->
 # ------------------------------------------------------------------
-
-CLASSIFY_PROMPT = """Определи категорию обращения сотрудника промышленного предприятия.
-Ответь ОДНИМ словом из списка: регламент, доступ, инцидент, документация.
-
-Примеры:
-Обращение: "Станок ЧПУ выдает ошибку шпинделя и встал" -> инцидент
-Обращение: "Заведите учетную запись новому технологу" -> доступ
-Обращение: "В какой срок по регламенту должны устраняться критичные неисправности насосов?" -> регламент
-Обращение: "Скиньте паспорт на редуктор П-12, не нашел в папке" -> документация
-
-Обращение: "{question}" ->"""
-
+CLASSIFY_PROMPT = ""
 
 
 def pick_category(raw: str) -> str:
-    #print(f"DEBUG: Сырой ответ модели: {repr(raw)}")#
-    """Достаёт категорию из сырого ответа модели."""
-    text = raw.lower()
-    
-    # Если модель написала "Категория: ...", берем то, что после
-    if "категория" in text:
-        text = text.split("категория", 1)[1]
-        
-    # Ищем все категории и их позиции в тексте
-    found = [(text.find(c), c) for c in CATEGORIES if c in text]
-    
-    if not found:
-        return "не определено"
-        
-    # Сортируем по позиции (индексу) и берем первую
-    found.sort()
-    return found[0][1]
     """Достаёт категорию из сырого ответа модели.
 
     TODO 2. Модель отвечает не ровно одним словом: добавляет точки, кавычки,
@@ -115,15 +87,7 @@ def pick_category(raw: str) -> str:
     raise NotImplementedError("TODO 2: разбор ответа модели")
 
 
-
 def build_classify_chain(model):
-    """Цепочка классификации: промпт -> модель -> строка -> категория."""
-    return (
-        ChatPromptTemplate.from_template(CLASSIFY_PROMPT)
-        | model
-        | StrOutputParser()
-        | RunnableLambda(pick_category)
-    )
     """Цепочка классификации: промпт -> модель -> строка -> категория.
 
     TODO 3. Собери цепочку оператором | из четырёх звеньев:
@@ -161,16 +125,7 @@ ANSWER_PROMPTS = {
 RAG_CATEGORIES = ("регламент", "документация")
 
 
-
 def rag_node(payload: dict) -> dict:
-    """Ветка поиска: вопрос уходит в RAG-звено, ответ — с источниками."""
-    result = rag_answer(payload["question"])
-    return {
-        "category": payload["category"],
-        "answer": result["answer"],
-        "sources": result["sources"],
-        "action": "ответ" if result["sources"] else "специалисту",
-    }
     """Ветка поиска: вопрос уходит в RAG-звено, ответ — с источниками.
 
     TODO 4. На вход приходит {"category": ..., "question": ...}.
@@ -197,23 +152,7 @@ def generate_node(payload: dict, model) -> dict:
     }
 
 
-
 def route_answer(payload: dict, model) -> dict:
-    """Выбор ветки по категории."""
-    category = payload["category"]
-    
-    if category in RAG_CATEGORIES:
-        return rag_node(payload)
-        
-    if category in ANSWER_PROMPTS:
-        return generate_node(payload, model)
-        
-    return {
-        "category": category,
-        "answer": "Не удалось определить тип обращения – передаю оператору.",
-        "sources": [],
-        "action": "специалисту",
-    }
     """Выбор ветки по категории.
 
     TODO 5. Правила:
