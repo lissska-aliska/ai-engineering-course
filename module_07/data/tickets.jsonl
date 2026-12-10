@@ -1,1 +1,2 @@
-{"ticket_id": "TKT-2026-001", "equipment_id": "КМ-101", "problem": "сильно шумит и вибрирует", "priority": "medium", "reason": "показание датчика вибрации и уровня шума", "status": "created", "created_at": "2026-11-26T22:12:32"}
+{"ticket_id": "TKT-2026-001", "equipment_id": "TEST-2", "problem": "test", "priority": "low", "reason": "test", "status": "created", "created_at": "2026-12-10T21:25:49"}
+{"ticket_id": "TKT-2026-002", "equipment_id": "КМ-101", "problem": "сильно шумит и вибрирует", "priority": "medium", "reason": "в процессе эксплуатации", "status": "created", "created_at": "2026-12-10T21:25:58"}

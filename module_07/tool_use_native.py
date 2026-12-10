@@ -124,19 +124,7 @@ def search_docs(question: str) -> dict:
 # и в нужный ли момент — это и есть главная тема занятия.
 # ------------------------------------------------------------------
 @tool(parse_docstring=True)
-def create_ticket(equipment_id: str, problem: str, priority: str, reason: str) -> dict:
-    """Оформляет заявку на обслуживание оборудования.
-    
-    Вызывай только после проверки статуса через get_equipment_status и только
-    когда человек подтвердил создание заявки. Не вызывай для справочных
-    вопросов - для них есть search_docs.
-    
-    Args:
-        equipment_id: Код оборудования, например PUMP-01.
-        problem: Описание проблемы (словами оператора).
-        priority: Приоритет заявки: low, medium или high.
-        reason: Основание: показание датчика или пункт регламента.
-    """
+def create_ticket(equipment_id: str) -> dict:
     """TODO 1: первая строка — что делает инструмент.
 
     TODO 1: когда вызывать этот инструмент, а когда — нет.
@@ -156,6 +144,21 @@ def create_ticket(equipment_id: str, problem: str, priority: str, reason: str) -
     #   3) допиши его строкой JSON в TICKETS_FILE (ensure_ascii=False);
     #   4) верни ticket.
     # --------------------------------------------------------------
+@tool(parse_docstring=True)
+def create_ticket(equipment_id: str, problem: str, priority: str, reason: str) -> dict:
+    """Оформляет заявку на обслуживание оборудования.
+
+    Вызывай только после проверки статуса через get_equipment_status и только
+    когда человек подтвердил создание заявки. Не вызывай для справочных
+    вопросов - для них есть search_docs.
+
+    Args:
+        equipment_id: Код оборудования, например PUMP-01.
+        problem: Описание проблемы (словами оператора).
+        priority: Приоритет заявки: low, medium или high.
+        reason: Основание: показание датчика или пункт регламента.
+    """
+    
     count = 0
     if TICKETS_FILE.exists():
         with open(TICKETS_FILE, encoding="utf-8") as f:
@@ -176,6 +179,8 @@ def create_ticket(equipment_id: str, problem: str, priority: str, reason: str) -
         f.write(json.dumps(ticket, ensure_ascii=False) + "\n")
 
     return ticket
+
+
 TOOLS = [get_equipment_status, search_docs, create_ticket]
 TOOL_BY_NAME = {t.name: t for t in TOOLS}
 
@@ -251,13 +256,23 @@ def run_agent(task: str, llm=None, confirm=ask_user, verbose=True):
 
         # --------------------------------------------------------------
         # TODO 4. Условие остановки.
+        #
+        # Если модель НЕ запросила ни одного инструмента (msg.tool_calls
+        # пуст) — её текст и есть финальный ответ. В этом случае:
+        #   * stats["stop"] = "ответ"
+        #   * напечатай ответ:  say(f"\nФинальный ответ агента:\n{msg.content}")
+        #   * верни msg.content, stats
+        # Без этого условия агент будет звать модель до самого лимита,
+        # даже когда ответ давно готов, — проверь это на прогоне.
         # --------------------------------------------------------------
+
+        messages.append(msg)
+
         if not msg.tool_calls:
             stats["stop"] = "ответ"
             say(f"\nФинальный ответ агента:\n{msg.content}")
             return msg.content, stats
-
-        messages.append(msg)
+        
         for call in msg.tool_calls:
             name, args = call["name"], call["args"]
             say(f"  Действие   : {name}({json.dumps(args, ensure_ascii=False)})")
